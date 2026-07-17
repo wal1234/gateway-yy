@@ -1,0 +1,33 @@
+# Prometheus AlertManager 规则
+# 见设计文档 第9.4节
+groups:
+  - name: gateway-alerts
+    rules:
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+          / sum(rate(http_server_requests_seconds_count[5m])) > 0.01
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "网关 5xx 错误率超过 1%"
+          description: "当前错误率: {{ $value }}"
+
+      - alert: HighLatency
+        expr: |
+          histogram_quantile(0.99,
+          rate(http_server_request_duration_seconds_bucket[5m])) > 0.2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "网关 P99 延迟超过 200ms"
+
+      - alert: GatewayNodeDown
+        expr: up{job="gateway"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "网关节点 {{ $labels.instance }} 宕机"

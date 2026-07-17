@@ -1,0 +1,37 @@
+# gateway-routes.json
+# Nacos 配置中心示例：动态路由表 (dataId=gateway-routes.json, group=GATEWAY_GROUP)
+# 见设计文档 第3.1节。修改后网关会热更新，无需重启。
+# 说明：以下路由与 application.yml 静态路由示例等价，演示动态下发能力。
+[
+  {
+    "id": "user-service-dynamic",
+    "uri": "lb://user-service",
+    "predicates": [
+      { "name": "Path", "args": { "_genkey_0": "/api/user/**" } }
+    ],
+    "filters": [
+      { "name": "StripPrefix", "args": { "_genkey_0": "1" } },
+      {
+        "name": "RequestRateLimiter",
+        "args": {
+          "redis-rate-limiter.replenishRate": 100,
+          "redis-rate-limiter.burstCapacity": 200,
+          "key-resolver": "#{@userKeyResolver}"
+        }
+      }
+    ],
+    "order": 0
+  },
+  {
+    "id": "order-service-dynamic",
+    "uri": "lb://order-service",
+    "predicates": [
+      { "name": "Path", "args": { "_genkey_0": "/api/order/**" } },
+      { "name": "Method", "args": { "_genkey_0": "GET", "_genkey_1": "POST", "_genkey_2": "PUT", "_genkey_3": "DELETE" } }
+    ],
+    "filters": [
+      { "name": "StripPrefix", "args": { "_genkey_0": "1" } }
+    ],
+    "order": 0
+  }
+]

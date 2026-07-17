@@ -1,0 +1,120 @@
+server:
+  port: 8080
+  # Netty 调优
+  netty:
+    connection-timeout: 5000
+    idle-timeout: 30000
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    sentinel:
+      transport:
+        dashboard: ${SENTINEL_DASHBOARD:sentinel:8080}
+      eager: true                 # 启动即初始化规则
+      filter:
+        enabled: false            # 关闭普通 Web 限流，仅启用 Gateway 维度
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials
+      routes:
+        # 用户服务
+        - id: user-service
+          uri: lb://user-service
+          predicates:
+            - Path=/api/user/**
+          filters:
+            - StripPrefix=1
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 100   # 100 req/s
+                redis-rate-limiter.burstCapacity: 200
+                key-resolver: "#{@userKeyResolver}"
+
+        # 订单服务
+        - id: order-service
+          uri: lb://order-service
+          predicates:
+            - Path=/api/order/**
+            - Method=GET,POST,PUT,DELETE
+          filters:
+            - StripPrefix=1
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 200
+                redis-rate-limiter.burstCapacity: 500
+                key-resolver: "#{@userKeyResolver}"
+
+        # 商品服务
+        - id: product-service
+          uri: lb://product-service
+          predicates:
+            - Path=/api/product/**
+          filters:
+            - StripPrefix=1
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 500
+                redis-rate-limiter.burstCapacity: 1000
+                key-resolver: "#{@apiKeyResolver}"
+
+  # Redis (限流 + Token 黑名单)
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: 0
+      lettuce:
+        pool:
+          max-active: 50
+          max-idle: 20
+          min-idle: 5
+          max-wait: 3000ms
+        shutdown-timeout: 200ms
+
+# JWT 配置 (HS512 要求密钥 >= 512 bit = 64 bytes)
+jwt:
+  secret: ${JWT_SECRET:Z2F0ZXdheS1jaGFuZ2UtdGhpcy1zZWNyZXQtaW4tcHJvZHVjdGlvbi1hdC1sZWFzdC02NC1ieXRlcy1sb25nLWtleQ==}
+  access-token-expiration: 7200000     # 2 小时
+  refresh-token-expiration: 604800000  # 7 天
+  issuer: gateway-auth-service
+
+# 监控 (见设计文档 第9节)
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics,gateway
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true                  # 暴露 liveness/readiness 子路径 (K8s 探针)
+  metrics:
+    tags:
+      application: api-gateway
+
+# 日志
+logging:
+  level:
+    root: INFO
+    org.springframework.cloud.gateway: ${GATEWAY_LOG_LEVEL:INFO}
+    org.example.gateway: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{traceId}] %logger{36} - %msg%n"
+
+# 网关业务参数
+gateway:
+  ip-blacklist:
+    refresh-interval: 30000            # 黑名单本地缓存刷新间隔 (ms)
+  cors:
+    allowed-origins:
+      - https://www.example.com
+      - https://app.example.com
+      - https://admin.example.com
