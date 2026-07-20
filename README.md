@@ -34,7 +34,8 @@ src/main/java/org/example/gateway/
 │   ├── JwtAuthGlobalFilter.java   # JWT 鉴权 (Order=-100)
 │   └── SecurityHeaderFilter.java  # 安全响应头 (Post, 最低优先级)
 ├── handler/
-│   └── GatewayBlockRequestHandler.java  # Sentinel 限流/熔断统一降级响应
+│   ├── GatewayBlockRequestHandler.java      # Sentinel 限流/熔断统一降级响应
+│   └── GatewayErrorWebExceptionHandler.java # 404/502/504 全局异常统一 JSON 响应
 ├── route/
 │   └── DynamicRouteListener.java  # Nacos 动态路由监听
 ├── service/
@@ -125,9 +126,12 @@ docker run -p 8080:8080 \
 }
 ```
 
-错误码总表见设计文档附录。其中 `404 NOT_FOUND` / `502 BAD_GATEWAY` / `504 GATEWAY_TIMEOUT`
-未在代码中定制处理器，沿用 Spring Cloud Gateway 默认行为，如需统一 JSON 格式可自定义
-`ErrorWebExceptionHandler`（设计文档未提供其实现）。
+错误码总表见设计文档附录。`401/403/429/503` 由对应过滤器 / Sentinel 处理器短路返回；
+`404 NOT_FOUND` / `502 BAD_GATEWAY` / `504 GATEWAY_TIMEOUT` 由
+`GatewayErrorWebExceptionHandler`（`ErrorWebExceptionHandler`，`@Order(-2)`，替代 Spring Boot
+默认实现）统一为标准 JSON：`NotFoundException`->404、SCG `TimeoutException`->504、
+`ResponseStatusException` 504/5xx->502（4xx 透传状态码）、其余 `Throwable`->502 兜底。
+详见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) 修正 #7。
 
 ## 部署
 

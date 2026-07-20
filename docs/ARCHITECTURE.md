@@ -45,10 +45,10 @@
 | §8 高可用 | K8s 滚动更新零停机 + HPA | `deploy/k8s.yaml` |
 | §8.2 无状态 | 状态全外置 (Nacos/Redis) | — |
 | §8.3 健康检查 | liveness/readiness 探针 | `deploy/k8s.yaml` + `application.yml` (management) |
-| §9.1 全链路追踪 | traceId MDC + 下游 Header | `filter/RequestLogFilter.java` |
+| §9.1 全链路追踪 | traceId（exchange 属性 + 日志显式 + 下游 Header） | `filter/RequestLogFilter.java` |
 | §9.2-9.4 监控 | Actuator + Prometheus + 告警 | `application.yml` + `deploy/prometheus-alerts.yml` |
 | §12 部署 | Dockerfile + K8s | `Dockerfile` / `deploy/k8s.yaml` |
-| 附录 统一响应 | JSON 错误体 | `util/ResponseUtil.java` |
+| 附录 统一响应 | JSON 错误体 | `util/ResponseUtil.java` + `handler/GatewayErrorWebExceptionHandler.java` |
 
 ## 与设计文档的差异（实现修正）
 
@@ -67,8 +67,13 @@
    本实现默认使用 API 稳定的 `RoundRobinLoadBalancer`，并在注释中说明切换方式。
 6. **DegradeRule 重复设置**：原设计代码对 `minRequestAmount` 设置了两次（10 与 5），
    本实现统一为 10。
-7. **未实现的部分**：404/502/504 的统一 JSON 错误处理器（设计附录列出但未给实现），
-   沿用 Gateway 默认行为，详见 README。
+7. **404/502/504 统一 JSON 错误处理器**：设计附录列出但未给实现，初版沿用 Gateway
+   默认行为。现已实现 `GatewayErrorWebExceptionHandler`（`ErrorWebExceptionHandler`，
+   `@Order(-2)`，经 `@ConditionalOnMissingBean(ErrorWebExceptionHandler.class, CURRENT)` 替代
+   Spring Boot 默认 `DefaultErrorWebExceptionHandler`）。映射：
+   `NotFoundException`->404 `NOT_FOUND`、SCG `TimeoutException`->504 `GATEWAY_TIMEOUT`、
+   `ResponseStatusException` 按 504/5xx->502 / 4xx 透传、其余 `Throwable`->502 `BAD_GATEWAY` 兜底，
+   全部经 `ResponseUtil` 输出统一 JSON。前置过滤器短路返回的请求不进入此处理器（不抛异常）。
 8. **Nacos bootstrap 显式启用**：Spring Cloud 2023 默认关闭 bootstrap 上下文，而本项目
    Nacos discovery/config 连接信息位于 `bootstrap.yml`。未启用时
    `NacosConfigDataMissingEnvironmentPostProcessor` 会因缺少 `spring.config.import` 抛

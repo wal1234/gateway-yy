@@ -1,0 +1,28 @@
+# application-it.yml - 集成测试 profile
+# 由 @DynamicPropertySource 注入 Nacos/Redis 真实地址（覆盖 bootstrap.yml 的 ${NACOS_ADDR} / ${REDIS_HOST}）。
+# 注意：bootstrap.yml 在引导阶段加载，@DynamicPropertySource 在其后注入；
+# 故 Nacos/Redis 地址通过 System property (-DNACOS_ADDR=... -DREDIS_HOST=...) 在引导前注入最稳妥，
+# 本文件仅声明测试期固定项（JWT 密钥、禁用 import-check）。
+spring:
+  cloud:
+    nacos:
+      # 容器未就绪时避免 import-check 硬失败
+      config:
+        import-check:
+          enabled: false
+        # it 期不需要监听额外配置源
+      discovery:
+        enabled: true
+    gateway:
+      # 限流集成测试用低容量桶：1 令牌/秒、桶容量 2
+      redis-rate-limiter:
+        replenish-rate: 1
+        burst-capacity: 2
+        requested-tokens: 1
+
+# 测试用 JWT 密钥（base64 解码后 64 字节，满足 HS512）
+jwt:
+  secret: pdRSz67jx4zikNiZhbtmfzgRSRikm+aXjGpeQ0Uhg4joJJCBjkud+NLeh90eM5X96q52CYIvuq8ZmEf6Gsc9cQ==
+  access-token-expiration: 7200000
+  refresh-token-expiration: 604800000
+  issuer: gateway-auth-service
