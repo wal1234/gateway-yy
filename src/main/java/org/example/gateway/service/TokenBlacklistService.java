@@ -6,7 +6,7 @@ import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 
 /**
  * Token 黑名单服务（Redis）。见设计文档 第5.5节。
@@ -39,6 +39,6 @@ public class TokenBlacklistService {
     public Mono<Boolean> revoke(String jti, long expirationMillis) {
         String key = GatewayConstants.KEY_TOKEN_BLACKLIST + jti;
         return redisTemplate.opsForValue()
-                .set(key, "revoked", expirationMillis, TimeUnit.MILLISECONDS);
+                .set(key, "revoked", Duration.ofMillis(expirationMillis));
     }
 }

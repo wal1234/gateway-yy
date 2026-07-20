@@ -61,22 +61,37 @@ public class DynamicRouteListener {
         return t;
     });
 
+    /**
+     * 路由变更监听器（字段，保证 register 与 {@link #destroy()} 移除的是同一实例）。
+     * Nacos {@code removeListener} 按监听器实例身份匹配。
+     */
+    private final Listener routeListener = new Listener() {
+        @Override
+        public Executor getExecutor() {
+            return notifyExecutor;
+        }
+
+        @Override
+        public void receiveConfigInfo(String config) {
+            updateRoutes(config);
+        }
+    };
+
     @PostConstruct
     public void init() {
         try {
             ConfigService configService = nacosConfigManager.getConfigService();
-            configService.addListener(DATA_ID, GROUP, new Listener() {
-                @Override
-                public Executor getExecutor() {
-                    return notifyExecutor;
-                }
-
-                @Override
-                public void receiveConfigInfo(String config) {
-                    updateRoutes(config);
-                }
-            });
+            // 关键：单独 addListener 不会投递“当前”配置值，网关重启后初始动态路由会丢失。
+            // 改用 getConfigAndSignListener：一次调用既拉取当前配置，又注册后续变更监听。
+            String initialConfig = configService.getConfigAndSignListener(
+                    DATA_ID, GROUP, 5000L, routeListener);
             log.info("动态路由监听已注册: dataId={}, group={}", DATA_ID, GROUP);
+            if (initialConfig != null && !initialConfig.isBlank()) {
+                updateRoutes(initialConfig);
+                log.info("初始动态路由已加载: dataId={}", DATA_ID);
+            } else {
+                log.info("Nacos 暂无动态路由配置 (dataId={})，等待后续下发", DATA_ID);
+            }
         } catch (NacosException e) {
             log.error("注册动态路由监听失败: {}", e.getMessage(), e);
         }
@@ -144,17 +159,7 @@ public class DynamicRouteListener {
     public void destroy() {
         try {
             nacosConfigManager.getConfigService()
-                    .removeListener(DATA_ID, GROUP, new Listener() {
-                        @Override
-                        public Executor getExecutor() {
-                            return notifyExecutor;
-                        }
-
-                        @Override
-                        public void receiveConfigInfo(String config) {
-                            // no-op
-                        }
-                    });
+                    .removeListener(DATA_ID, GROUP, routeListener);
         } catch (Exception ignored) {
             // 关闭阶段忽略
         }

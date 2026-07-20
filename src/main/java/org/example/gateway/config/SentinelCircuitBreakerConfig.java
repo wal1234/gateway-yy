@@ -26,7 +26,7 @@ public class SentinelCircuitBreakerConfig {
     public void init() {
         // 慢调用比例熔断规则
         DegradeRule slowCallRule = new DegradeRule("order-service")
-                .setGrade(CircuitBreakerStrategy.SLOW_CALL_RATIO.getType())
+                .setGrade(CircuitBreakerStrategy.SLOW_REQUEST_RATIO.getType())
                 .setCount(500)                    // 慢调用阈值 500ms
                 .setSlowRatioThreshold(0.6)       // 慢调用比例 > 60%
                 .setMinRequestAmount(10)          // 最小请求数 10
@@ -41,7 +41,7 @@ public class SentinelCircuitBreakerConfig {
                 .setStatIntervalMs(10000)
                 .setTimeWindow(15);               // 熔断 15s
 
-        DegradeRuleManager.loadDegradeRules(List.of(slowCallRule, exceptionRule));
+        DegradeRuleManager.loadRules(List.of(slowCallRule, exceptionRule));
         log.info("Sentinel 熔断降级规则已加载，资源: order-service");
     }
 }

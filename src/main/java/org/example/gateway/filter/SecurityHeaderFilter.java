@@ -21,7 +21,7 @@ public class SecurityHeaderFilter implements GlobalFilter, Ordered {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-        return chain.filter(exchange).then(Mono.fromRunnable(() -> {
+        return chain.filter(exchange).then(Mono.<Void>fromRunnable(() -> {
             ServerHttpResponse response = exchange.getResponse();
             HttpHeaders headers = response.getHeaders();
 
@@ -41,11 +41,10 @@ public class SecurityHeaderFilter implements GlobalFilter, Ordered {
             // 隐藏服务版本
             headers.remove("Server");
             headers.remove("X-Powered-By");
-        })).onErrorResume(Throwable.class, err -> {
-            // 响应阶段异常兜底，避免吞掉原始错误信息
+        })).doOnError(err -> {
+            // 响应阶段异常兜底，仅记录日志并让原始错误继续传播（不吞掉）
             log.error("[{}] 安全响应头阶段异常: {}",
                     exchange.getAttribute(GatewayConstants.ATTR_TRACE_ID), err.getMessage());
-            return Mono.error(err);
         });
     }
 

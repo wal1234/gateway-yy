@@ -1,8 +1,8 @@
 package org.example.gateway.filter;
 
-import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.example.gateway.constant.GatewayConstants;
+import org.example.gateway.util.ClientIpResolver;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;

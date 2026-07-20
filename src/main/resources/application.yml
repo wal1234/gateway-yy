@@ -9,12 +9,22 @@ spring:
   application:
     name: api-gateway
   cloud:
+    # Spring Cloud 2023 默认关闭 bootstrap 上下文，而本项目的 Nacos discovery/config 连接信息
+    # 位于 bootstrap.yml。显式开启 bootstrap 以读取 bootstrap.yml（见设计文档 §11）。
+    # 注：bootstrap 为遗留机制，未来可迁移至 spring.config.import（见 ARCHITECTURE.md 修正 #8）。
+    bootstrap:
+      enabled: true
     sentinel:
       transport:
         dashboard: ${SENTINEL_DASHBOARD:sentinel:8080}
       eager: true                 # 启动即初始化规则
       filter:
         enabled: false            # 关闭普通 Web 限流，仅启用 Gateway 维度
+      # SentinelGatewayFilter 执行顺序（设计 §2.3 = Order 0）。
+      # 默认值为 Integer.MIN_VALUE（HIGHEST_PRECEDENCE），会早于 RequestLog(-300)/IP(-200)/JWT(-100)/
+      # RateLimiter(-50) 执行，导致未鉴权请求被计入熔断统计，违背过滤器链设计。置 0 使其在限流之后执行。
+      scg:
+        order: 0
     gateway:
       discovery:
         locator:
@@ -107,7 +117,8 @@ logging:
     org.springframework.cloud.gateway: ${GATEWAY_LOG_LEVEL:INFO}
     org.example.gateway: DEBUG
   pattern:
-    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{traceId}] %logger{36} - %msg%n"
+    # traceId 已由各过滤器在日志消息中以 [traceId] 显式输出；响应式(Netty 线程共享)下写 MDC 不安全，故不使用 %X{traceId}（见 ARCHITECTURE.md 修正 #9）。
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
 
 # 网关业务参数
 gateway:

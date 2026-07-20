@@ -11,7 +11,7 @@
 | IP 黑名单 | `IpBlackListFilter` (Order=-200) | §7.1 |
 | JWT 鉴权 + 用户信息注入 | `JwtAuthGlobalFilter` (Order=-100) | §5.3 |
 | 多维度限流（Redis 令牌桶） | `RateLimiterConfig` + `token_bucket.lua` | §4 |
-| 熔断降级（Sentinel） | `SentinelCircuitBreakerConfig` + `GatewayBlockExceptionHandler` | §6 |
+| 熔断降级（Sentinel） | `SentinelCircuitBreakerConfig` + `GatewayBlockRequestHandler` | §6 |
 | 动态路由（Nacos 热更新） | `DynamicRouteListener` | §3.1 |
 | 安全响应头 | `SecurityHeaderFilter` (Post) | §7.3 |
 | CORS 跨域 | `CorsConfig` | §7.2 |
@@ -34,7 +34,7 @@ src/main/java/org/example/gateway/
 │   ├── JwtAuthGlobalFilter.java   # JWT 鉴权 (Order=-100)
 │   └── SecurityHeaderFilter.java  # 安全响应头 (Post, 最低优先级)
 ├── handler/
-│   └── GatewayBlockExceptionHandler.java  # Sentinel 限流/熔断统一降级响应
+│   └── GatewayBlockRequestHandler.java  # Sentinel 限流/熔断统一降级响应
 ├── route/
 │   └── DynamicRouteListener.java  # Nacos 动态路由监听
 ├── service/

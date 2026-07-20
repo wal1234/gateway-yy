@@ -2,7 +2,17 @@
   "permissions": {
     "allow": [
       "Bash(java -version)",
-      "Bash(mvn -version)"
+      "Bash(mvn -version)",
+      "Bash(apt-get update *)",
+      "Bash(apt-get install *)",
+      "Bash(mvn -q compile)",
+      "Bash(mvn -o dependency:tree)",
+      "Bash(mvn dependency:tree)",
+      "Bash(mvn -q -o compile)",
+      "Bash(mvn -o compile)",
+      "Read(//root/.m2/repository/com/alibaba/csp/sentinel-spring-cloud-gateway-adapter/**)",
+      "Read(//root/.m2/repository/com/alibaba/csp/**)",
+      "Bash(python3 -c ' *)"
     ]
   }
 }

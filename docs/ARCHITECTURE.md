@@ -38,7 +38,7 @@
 | §5.3 鉴权过滤器 | 白名单 + 解析 + 注入 Header | `filter/JwtAuthGlobalFilter.java` |
 | §5.5 Token 黑名单 | Reactive Redis 非阻塞查询 | `service/TokenBlacklistService.java` |
 | §6.1-6.2 熔断状态机 | Sentinel 慢调用比例 + 异常比例 | `config/SentinelCircuitBreakerConfig.java` |
-| §6.3 降级响应 | DegradeException→503 / FlowException→429 | `handler/GatewayBlockExceptionHandler.java` |
+| §6.3 降级响应 | DegradeException→503 / FlowException→429 | `handler/GatewayBlockRequestHandler.java` |
 | §7.1 IP 黑名单 | Redis + 本地缓存 + 定时刷新 | `filter/IpBlackListFilter.java` |
 | §7.2 CORS | 精确域名 + 凭证 | `config/CorsConfig.java` |
 | §7.3 安全响应头 | nosniff/HSTS/CSP/X-Frame-Options | `filter/SecurityHeaderFilter.java` |
@@ -69,3 +69,44 @@
    本实现统一为 10。
 7. **未实现的部分**：404/502/504 的统一 JSON 错误处理器（设计附录列出但未给实现），
    沿用 Gateway 默认行为，详见 README。
+8. **Nacos bootstrap 显式启用**：Spring Cloud 2023 默认关闭 bootstrap 上下文，而本项目
+   Nacos discovery/config 连接信息位于 `bootstrap.yml`。未启用时
+   `NacosConfigDataMissingEnvironmentPostProcessor` 会因缺少 `spring.config.import` 抛
+   `No spring.config.import set` 致**启动失败**。本实现于 `application.yml` 设
+   `spring.cloud.bootstrap.enabled: true` 显式启用 bootstrap 以读取 `bootstrap.yml`
+   （`spring-cloud-starter-bootstrap` 为遗留机制，未来可迁移至 `spring.config.import`）。
+   同时移除 `bootstrap.yml` 中冗余的 `extension-configs`（动态路由由 `DynamicRouteListener`
+   经 `ConfigService` 原始拉取，作为属性源加载会误绑 JSON 数组）。
+9. **traceId 不写 MDC**：设计 §9.1 称「traceId MDC」，但 Spring Cloud Gateway 基于 Reactor +
+   Netty，EventLoop 线程跨请求共享，直接 `MDC.put` 会导致 traceId 在不同请求日志间串号。
+   本实现改为各过滤器从 exchange 属性取 traceId 并在日志消息中以 `[traceId]` 显式输出，
+   移除 `logback-spring.xml` / `application.yml` 中始终为空的 `[%X{traceId}]`。下游
+   `X-Trace-Id` Header 注入不受影响。
+10. **token_bucket.lua 未接入**：设计 §4.2 映射至 `resources/lua/token_bucket.lua`，但实现
+    实际使用 Spring Cloud Gateway 内置 `RequestRateLimiter` + `RedisRateLimiter`（其自带
+    `RequestRateLimiter.lua` 原子令牌桶脚本），已满足「Redis Lua 原子脚本」意图。自定义脚本
+    保留为参考实现（见文件头注释），未在运行时加载。
+11. **Sentinel 降级处理器 API 修正**：设计代码使用 `BlockExceptionHandler` +
+    `setBlockExceptionHandler`，二者在 sentinel-spring-cloud-gateway-adapter 1.8.6 中均不存在
+    （编译失败）。本实现改用 `BlockRequestHandler` + `GatewayCallbackManager.setBlockHandler`
+    （类名亦由 `GatewayBlockExceptionHandler` 改为 `GatewayBlockRequestHandler`）。
+    `SentinelGatewayBlockExceptionHandler`（`WebExceptionHandler`）由 `SentinelSCGAutoConfiguration`
+    自动装配，委托 `GatewayCallbackManager.getBlockHandler()` 生成响应体。
+12. **SentinelGatewayFilter 顺序置 0**：`SentinelGatewayProperties.order` 默认
+    `Integer.MIN_VALUE`（HIGHEST_PRECEDENCE），会使 Sentinel 熔断/流控早于
+    RequestLog(-300)/IP(-200)/JWT(-100)/RateLimiter(-50) 执行，违背设计 §2.3 过滤器链顺序
+    （应 Order=0，在限流之后）。本实现于 `application.yml` 设 `spring.cloud.sentinel.scg.order: 0`。
+13. **动态路由初始加载**：原 `DynamicRouteListener` 仅 `addListener`，而 Nacos `addListener`
+    不会投递当前配置值，导致网关重启后初始动态路由丢失。本实现改用
+    `ConfigService.getConfigAndSignListener(...)` 一次完成「拉取当前配置 + 注册变更监听」，
+    并在启动时应用初始路由；`destroy()` 亦改为按同一监听器实例移除（原实现新建匿名监听器，
+    按 Nacos 身份匹配规则无法移除）。
+14. **初始提交源码实际无法编译**：仓库 `target/classes` 中残留的旧 `.class` 掩盖了该问题
+    （`mvn compile` 报「Nothing to compile」），强制重编译后方才暴露。已修复以下 API 不匹配：
+    - `TokenBlacklistService`：`ReactiveValueOperations.set(k,v,long,TimeUnit)` 在 Spring Data Redis
+      3.2 中不存在，改用 `set(k,v,Duration)`；
+    - `SentinelCircuitBreakerConfig`：`CircuitBreakerStrategy.SLOW_CALL_RATIO` 实为 `SLOW_REQUEST_RATIO`，
+      `DegradeRuleManager.loadDegradeRules` 实为 `loadRules`；
+    - `RequestLogFilter`：缺失 `ClientIpResolver` 导入；
+    - `SecurityHeaderFilter`：`onErrorResume(Throwable.class, err -> Mono.error(err))` 因 `Mono.fromRunnable`
+      推断为 `Mono<Object>` 无法赋给 `Mono<Void>`，改用 `Mono.<Void>fromRunnable` + `doOnError`（原语义不变）。
