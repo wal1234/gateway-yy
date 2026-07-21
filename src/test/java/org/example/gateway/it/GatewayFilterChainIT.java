@@ -126,7 +126,7 @@ class GatewayFilterChainIT {
     @Test
     void ipBlacklist_returns403Forbidden() {
         // IpBlackListFilter 用本地缓存（30s 定时刷新），手动触发刷新使写入即时生效
-        redisTemplate.opsForSet().add(GatewayConstants.KEY_IP_BLACKLIST, "203.0.113.66").block();
+        redisTemplate.opsForSet().add(GatewayConstants.KEY_IP_BLACKLIST, "203.0.113.66");
         ipBlackListFilter.refreshBlackList();
 
         webTestClient().get().uri("/api/user/1")
@@ -137,7 +137,7 @@ class GatewayFilterChainIT {
                 .jsonPath("$.error").isEqualTo(GatewayConstants.ERR_IP_FORBIDDEN);
 
         // 清理，避免影响其它测试
-        redisTemplate.opsForSet().remove(GatewayConstants.KEY_IP_BLACKLIST, "203.0.113.66").block();
+        redisTemplate.opsForSet().remove(GatewayConstants.KEY_IP_BLACKLIST, "203.0.113.66");
         ipBlackListFilter.refreshBlackList();
     }
 

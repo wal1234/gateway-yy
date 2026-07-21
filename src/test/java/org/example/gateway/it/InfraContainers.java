@@ -19,6 +19,7 @@ import java.time.Duration;
  * {@link System#setProperty} 在 bootstrap 加载前把 {@code NACOS_ADDR} 注入为
  * {@code host:mappedPort}，并由 Nacos 客户端默认推导 gRPC。
  */
+@SuppressWarnings("resource") // NACOS/REDIS 由各 IT 类的 @Container 字段管理生命周期，非泄漏
 public final class InfraContainers {
 
     public static final Network NETWORK = Network.newNetwork();

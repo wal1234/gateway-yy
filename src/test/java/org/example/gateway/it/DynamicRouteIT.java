@@ -20,7 +20,6 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * 动态路由集成测试。见设计文档 §3.1。
@@ -84,7 +83,7 @@ class DynamicRouteIT {
             boolean hit = routeLocator.getRoutes()
                     .filter(r -> routeId.equals(r.getId()))
                     .take(1)
-                    .hasElement()
+                    .hasElements()
                     .block();
             if (Boolean.TRUE.equals(hit)) {
                 return true;

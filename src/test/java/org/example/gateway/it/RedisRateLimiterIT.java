@@ -55,6 +55,7 @@ class RedisRateLimiterIT {
     }
 
     private boolean isAllowed(String userId) {
-        return Boolean.TRUE.equals(rateLimiter.isAllowed("order-service", userId).block());
+        var response = rateLimiter.isAllowed("order-service", userId).block();
+        return response != null && response.isAllowed();
     }
 }

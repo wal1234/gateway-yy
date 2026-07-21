@@ -60,7 +60,7 @@ public class GatewayBlockRequestHandler implements BlockRequestHandler {
             code = 429;
             errorCode = GatewayConstants.ERR_RATE_LIMITED;
             message = "请求过于频繁，请稍后重试";
-        } else if (ex instanceof BlockException be) {
+        } else if (ex instanceof BlockException) {
             status = HttpStatus.SERVICE_UNAVAILABLE;
             code = 503;
             errorCode = "BLOCKED";
