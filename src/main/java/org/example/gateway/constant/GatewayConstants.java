@@ -23,6 +23,7 @@ public final class GatewayConstants {
     public static final String HEADER_USER_ID = "X-User-Id";
     public static final String HEADER_USER_NAME = "X-User-Name";
     public static final String HEADER_USER_ROLES = "X-User-Roles";
+    public static final String HEADER_USER_PERMISSIONS = "X-User-Permissions";
 
     // ===== 客户端 IP 相关 Header =====
     public static final String HEADER_X_FORWARDED_FOR = "X-Forwarded-For";

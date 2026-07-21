@@ -35,19 +35,20 @@
 | §4.2 令牌桶 | Redis Lua 原子脚本 | `resources/lua/token_bucket.lua` |
 | §4.3 五维度限流 | global/route/user/ip/api KeyResolver | `config/RateLimiterConfig.java` |
 | §5.1-5.4 JWT | JJWT 0.12.x (HS512, ≥64B 密钥校验) | `util/JwtUtil.java` |
-| §5.3 鉴权过滤器 | 白名单 + 解析 + 注入 Header | `filter/JwtAuthGlobalFilter.java` |
+| §5.3 鉴权过滤器 | 白名单 + 解析 + 注入 Header（含剥离外部伪造） | `filter/JwtAuthGlobalFilter.java` |
+| §5.3 用户上下文 SDK | 下游解析 `X-User-*` 放入业务上下文（Servlet ThreadLocal / WebFlux Reactor Context） | `gateway-context-sdk/`，见 [`docs/CONTEXT.md`](CONTEXT.md) |
 | §5.5 Token 黑名单 | Reactive Redis 非阻塞查询 | `service/TokenBlacklistService.java` |
 | §6.1-6.2 熔断状态机 | Sentinel 慢调用比例 + 异常比例 | `config/SentinelCircuitBreakerConfig.java` |
 | §6.3 降级响应 | DegradeException→503 / FlowException→429 | `handler/GatewayBlockRequestHandler.java` |
 | §7.1 IP 黑名单 | Redis + 本地缓存 + 定时刷新 | `filter/IpBlackListFilter.java` |
 | §7.2 CORS | 精确域名 + 凭证 | `config/CorsConfig.java` |
 | §7.3 安全响应头 | nosniff/HSTS/CSP/X-Frame-Options | `filter/SecurityHeaderFilter.java` |
-| §8 高可用 | K8s 滚动更新零停机 + HPA | `deploy/k8s.yaml` |
+| §8 高可用 | K8s 滚动更新零停机 + HPA；jar+systemd+Nginx 反代（jar 部署见 [`docs/DEPLOY.md`](DEPLOY.md)） | `deploy/k8s.yaml` / `deploy/jar` / `deploy/nginx` |
 | §8.2 无状态 | 状态全外置 (Nacos/Redis) | — |
 | §8.3 健康检查 | liveness/readiness 探针 | `deploy/k8s.yaml` + `application.yml` (management) |
 | §9.1 全链路追踪 | traceId（exchange 属性 + 日志显式 + 下游 Header） | `filter/RequestLogFilter.java` |
 | §9.2-9.4 监控 | Actuator + Prometheus + 告警 | `application.yml` + `deploy/prometheus-alerts.yml` |
-| §12 部署 | Dockerfile + K8s | `Dockerfile` / `deploy/k8s.yaml` |
+| §12 部署 | Dockerfile + K8s + jar 包部署（systemd + Nginx + Nacos MySQL 持久化） | `Dockerfile` / `deploy/k8s.yaml` / `deploy/jar` / `deploy/nginx` / `deploy/nacos` / [`docs/DEPLOY.md`](DEPLOY.md) |
 | 附录 统一响应 | JSON 错误体 | `util/ResponseUtil.java` + `handler/GatewayErrorWebExceptionHandler.java` |
 
 ## 与设计文档的差异（实现修正）

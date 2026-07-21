@@ -1,0 +1,34 @@
+# nacos-application.properties.example
+# 用途：Nacos 2.3.2 server 指向 MySQL 持久化后端的关键配置片段（非网关配置）。
+#
+# 用法：
+#   1. 将以下片段合并到 Nacos 安装目录的 conf/application.properties（覆盖默认 derby 配置）。
+#   2. 先用 nacos-mysql-init.sql 完成建库建表。
+#   3. 启动 Nacos：sh bin/startup.sh -m standalone（单机）或去掉 -m 集群。
+#
+# 官方文档：https://nacos.io/zh-cn/docs/v2/guide/deploy/deployment-2.x/
+
+#*************** Config Module Related Configurations ***************#
+
+# 使用 MySQL 作为持久化后端（替代默认嵌入式 derby）。
+# spring.sql.init.platform 为 Nacos 2.3.x 推荐写法；spring.datasource.platform 为兼容写法（deprecated 但仍生效）。
+# 两者保留其一即可，此处同时给出便于兼容不同小版本。
+spring.sql.init.platform=mysql
+# spring.datasource.platform=mysql
+
+# 数据库实例数量
+db.num=1
+
+# 连接 URL（时区用 Asia/Shanghai；按实际 MySQL 地址/账号修改）
+db.url.0=jdbc:mysql://127.0.0.1:3306/nacos?characterEncoding=utf8&connectTimeout=1000&socketTimeout=3000&autoReconnect=true&useUnicode=true&useSSL=false&serverTimezone=Asia/Shanghai
+db.user.0=nacos
+db.password.0=<your-mysql-password>
+
+# 连接池（HikariCP，Nacos 2.x 默认；按需调整）
+db.pool.config.connectionTimeout=30000
+db.pool.config.validationTimeout=10000
+db.pool.config.maximumPoolSize=20
+
+#*************** Server Related Configurations ***************#
+# 单机模式默认使用 derby，配置 platform=mysql 后无论单机/集群均走 MySQL。
+# 集群部署还需 conf/cluster.conf 列出各节点 IP:port。

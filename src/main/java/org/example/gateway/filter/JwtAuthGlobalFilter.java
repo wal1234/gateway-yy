@@ -96,17 +96,33 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
     }
 
     private ServerHttpRequest buildMutatedRequest(ServerHttpRequest request, Claims claims) {
-        String roles = "";
-        Object rolesObj = claims.get("roles");
-        if (rolesObj instanceof List<?> list) {
-            roles = String.join(",", list.stream().map(String::valueOf).toList());
-        }
+        String roles = joinClaim(claims, "roles");
+        String permissions = joinClaim(claims, "permissions");
+        // 先剥离外部可能伪造的受信 header，再注入网关认证后的值。
+        // mutate 的 headers(consumer) 先于 header() 执行，保证下游只拿到网关注入的单值，
+        // 防止客户端绕过鉴权伪造 X-User-Id 等身份信息。
         return request.mutate()
+                .headers(h -> {
+                    h.remove(GatewayConstants.HEADER_USER_ID);
+                    h.remove(GatewayConstants.HEADER_USER_NAME);
+                    h.remove(GatewayConstants.HEADER_USER_ROLES);
+                    h.remove(GatewayConstants.HEADER_USER_PERMISSIONS);
+                })
                 .header(GatewayConstants.HEADER_USER_ID, claims.getSubject())
                 .header(GatewayConstants.HEADER_USER_NAME,
                         claims.get("username", String.class))
                 .header(GatewayConstants.HEADER_USER_ROLES, roles)
+                .header(GatewayConstants.HEADER_USER_PERMISSIONS, permissions)
                 .build();
+    }
+
+    /** 将 List 型 claim 拼接为逗号分隔字符串；非 List 或缺失返回空串。 */
+    private String joinClaim(Claims claims, String key) {
+        Object obj = claims.get(key);
+        if (obj instanceof List<?> list) {
+            return String.join(",", list.stream().map(String::valueOf).toList());
+        }
+        return "";
     }
 
     private boolean isWhiteListed(String path) {

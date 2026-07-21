@@ -1,0 +1,4 @@
+# Spring Boot 3.x 自动配置注册（取代旧 spring.factories）
+# 见 https://docs.spring.io/spring-boot/docs/3.2.5/reference/html/features.html#features.developing-auto-configuration
+org.example.gateway.sdk.servlet.UserContextServletAutoConfiguration
+org.example.gateway.sdk.webflux.UserContextWebFluxAutoConfiguration

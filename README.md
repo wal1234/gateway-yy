@@ -1,7 +1,8 @@
 # Java API Gateway
 
 基于 **Spring Cloud Gateway 4.1.x + Nacos 2.3.x + Redis 7.2 + Sentinel 1.8.x**（JDK 17）的 API 网关。
-完整设计方案见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。
+完整设计方案见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)；jar 包部署指南见
+[`docs/DEPLOY.md`](docs/DEPLOY.md)（Java17 + Nacos + MySQL + Redis + Sentinel + Nginx）。
 
 ## 功能特性
 
@@ -16,6 +17,7 @@
 | 安全响应头 | `SecurityHeaderFilter` (Post) | §7.3 |
 | CORS 跨域 | `CorsConfig` | §7.2 |
 | Token 黑名单 | `TokenBlacklistService` | §5.5 |
+| 用户上下文 SDK | `gateway-context-sdk`（下游引入） | §5.3，见 [CONTEXT.md](docs/CONTEXT.md) |
 | 负载均衡 | `LoadBalancerConfig` | §3.3 |
 
 ## 目录结构
@@ -55,21 +57,26 @@ src/main/resources/
 └── gateway-routes.json           # Nacos 动态路由示例 (下发到 Nacos)
 
 deploy/
-├── docker-compose.yml            # 本地 Nacos + Redis + Sentinel
-├── k8s.yaml                      # K8s Deployment/Service/HPA
-├── prometheus-alerts.yml         # Prometheus 告警规则
-Dockerfile                        # 容器镜像
+├── jar/                          # jar 部署：gateway.env + start/stop/restart.sh + gateway.service(systemd)
+├── nginx/                        # nginx-gateway.conf (TLS 终止 + 反向代理)
+├── nacos/                        # nacos-mysql-init.sql + Nacos application.properties 示例
+├── docker-compose.yml            # (备选) 本地 Nacos + Redis + Sentinel
+├── k8s.yaml                      # (备选) K8s Deployment/Service/HPA
+└── prometheus-alerts.yml         # Prometheus 告警规则
+gateway-context-sdk/             # 用户上下文 SDK（下游微服务引入，解析 X-User-* 放入上下文）
+Dockerfile                        # (备选) 容器镜像
 ```
 
 ## 快速开始
 
-### 1. 启动基础设施
+jar 包部署完整指南见 [`docs/DEPLOY.md`](docs/DEPLOY.md)。简要步骤：
+
+### 1. 构建并部署网关
 
 ```bash
-docker compose -f deploy/docker-compose.yml up -d
-# Nacos: http://localhost:8848/nacos  (默认账号 nacos/nacos)
-# Redis: localhost:6379
-# Sentinel: http://localhost:9090
+mvn clean package -DskipTests
+# 将 target/api-gateway.jar 与 deploy/jar/* 复制到部署目录，按环境修改 gateway.env
+cd /opt/api-gateway && ./start.sh
 ```
 
 ### 2. 在 Nacos 下发动态路由（可选）
@@ -79,24 +86,33 @@ docker compose -f deploy/docker-compose.yml up -d
 - **Group**: `GATEWAY_GROUP`
 - **内容**: 参照 `src/main/resources/gateway-routes.json`
 
-### 3. 构建并运行
+### 3. 验证
 
 ```bash
+curl http://localhost:8080/actuator/health        # 健康检查
+curl http://localhost:8080/actuator/gateway/routes # 路由表
+curl http://localhost:8080/actuator/prometheus     # 指标
+```
+
+## 备选部署：Docker / K8s
+
+容器化方案保留备选：
+
+```bash
+# 本地基础设施（Nacos/Redis/Sentinel）
+docker compose -f deploy/docker-compose.yml up -d
+#   Nacos: http://localhost:8848/nacos  Redis: localhost:6379  Sentinel: http://localhost:9090
+# 容器运行网关
 mvn clean package -DskipTests
-java -jar target/api-gateway.jar
-# 或
 docker build -t api-gateway:1.0.0 .
 docker run -p 8080:8080 \
   -e NACOS_ADDR=host.docker.internal:8848 \
   -e REDIS_HOST=host.docker.internal \
-  -e JWT_SECRET=<base64-of->=64bytes> \
+  -e JWT_SECRET=<base64-解码后>=64bytes> \
   api-gateway:1.0.0
 ```
 
-网关启动后访问：
-- 健康检查: `http://localhost:8080/actuator/health`
-- 路由表: `http://localhost:8080/actuator/gateway/routes`
-- Prometheus 指标: `http://localhost:8080/actuator/prometheus`
+K8s 生产清单见 `deploy/k8s.yaml`（Deployment / Service / HPA / 健康探针 / 滚动更新零停机）。
 
 ## 鉴权白名单
 
@@ -132,10 +148,6 @@ docker run -p 8080:8080 \
 默认实现）统一为标准 JSON：`NotFoundException`->404、SCG `TimeoutException`->504、
 `ResponseStatusException` 504/5xx->502（4xx 透传状态码）、其余 `Throwable`->502 兜底。
 详见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) 修正 #7。
-
-## 部署
-
-K8s 部署清单见 `deploy/k8s.yaml`（含 Deployment / Service / HPA / 健康探针 / 滚动更新零停机）。
 
 ## 注意事项
 

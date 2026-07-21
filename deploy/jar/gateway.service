@@ -1,0 +1,36 @@
+# gateway.service - systemd unit（生产推荐，替代 start.sh/stop.sh）
+#
+# 安装：
+#   sudo cp deploy/jar/gateway.service /etc/systemd/system/gateway.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now gateway
+#   sudo systemctl status gateway
+#   journalctl -u gateway -f          # 查看输出
+#
+# 前置：
+#   - 部署目录 /opt/api-gateway 下含 api-gateway.jar、gateway.env
+#   - 运行用户 gateway（sudo useradd -r -s /sbin/nologin gateway）
+#   - gateway 用户对 /opt/api-gateway/logs 有写权限
+[Unit]
+Description=AI Dashboard API Gateway (Spring Cloud Gateway)
+Documentation=file:///opt/api-gateway/docs/DEPLOY.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=gateway
+Group=gateway
+WorkingDirectory=/opt/api-gateway
+EnvironmentFile=/opt/api-gateway/gateway.env
+# JAVA_OPTS 由 gateway.env 提供，systemd 自动展开并分词
+ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/api-gateway/api-gateway.jar
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=10
+StandardOutput=append:/opt/api-gateway/logs/systemd.out
+StandardError=append:/opt/api-gateway/logs/systemd.err
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
