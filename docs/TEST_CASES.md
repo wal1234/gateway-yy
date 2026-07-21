@@ -9,7 +9,7 @@
   **前置：Docker 守护进程运行中**（首次会拉取 `nacos/nacos-server:v2.3.2`、`redis:7.2-alpine` 镜像）。
 
 ```bash
-mvn test          # 仅单元测试（43 个，无需 Docker）
+mvn test          # 仅单元测试（44 个，无需 Docker）
 mvn verify        # 单元 + 集成测试（需 Docker）
 mvn failsafe:integration-test -Dit.test=RedisRateLimiterIT   # 单跑某个 IT
 ```
@@ -23,7 +23,7 @@ mvn failsafe:integration-test -Dit.test=RedisRateLimiterIT   # 单跑某个 IT
 | --- | --- | --- |
 | §5.1 / §5.4 JWT | `JwtUtilTest` | Access Token 签发->解析往返；claims 齐全；Refresh Token 最小声明；过期抛 `ExpiredJwtException`；签名被篡改抛 `SignatureException`；密钥 < 64B 抛 `IllegalStateException` |
 | §5.5 Token 黑名单 | `TokenBlacklistServiceTest` | jti 在黑名单->true；不在->false；jti 空->false 且不查 Redis；revoke 以剩余 TTL 写入 |
-| §5.3 JWT 鉴权过滤器 | `JwtAuthGlobalFilterTest` | 白名单放行；缺 Token->401 MISSING；过期->401 EXPIRED；非法->401 INVALID；吊销->401 REVOKED；有效->注入 `X-User-Id/Name/Roles` 并转发 |
+| §5.3 JWT 鉴权过滤器 | `JwtAuthGlobalFilterTest` | 白名单放行；缺 Token->401 MISSING；过期->401 EXPIRED；非法->401 INVALID；吊销->401 REVOKED；有效->注入 `X-User-Id/Name/Roles/Permissions` 并转发；伪造的 `X-User-*` 受信头先剥离再注入（防绕过鉴权） |
 | §7.1 IP 黑名单 | `IpBlackListFilterTest` | refresh 从 Redis 拉取填充缓存；命中->403 IP_FORBIDDEN 且不转发；未命中->放行；刷新异常保留旧缓存 |
 | §7.1 客户端 IP 解析 | `ClientIpResolverTest` | XFF 首段 > X-Real-IP > remoteAddress > "unknown" 优先级 |
 | §2.2 / §9.1 请求日志 | `RequestLogFilterTest` | 生成 traceId + startTime + clientIp 属性；注入下游 `X-Trace-Id`；转发 |
@@ -33,6 +33,17 @@ mvn failsafe:integration-test -Dit.test=RedisRateLimiterIT   # 单跑某个 IT
 | §6.3 降级响应 | `GatewayBlockRequestHandlerTest` | `DegradeException`->503 SERVICE_DEGRADED；`FlowException`->429 RATE_LIMITED |
 | 附录 统一响应 | `GatewayErrorWebExceptionHandlerTest` | `NotFoundException`->404；`TimeoutException`->504；RSE 5xx->502、504->504、4xx 透传；未知->502 兜底；已提交不二次写入 |
 | 附录 统一响应 | `ResponseUtilTest` | writeError 产出含 code/message/error/traceId/timestamp 的 JSON；traceId 自动从 exchange 属性回退 |
+
+## gateway-context-sdk 单元测试
+
+SDK（独立 Maven 模块 `gateway-context-sdk/`）解析网关注入的 `X-User-*` header 放入下游业务上下文。
+共 11 个单元测试，运行 `mvn -f gateway-context-sdk/pom.xml test`，使用方式见 [`docs/CONTEXT.md`](CONTEXT.md)。
+
+| 测试类 | 关键用例 |
+| --- | --- |
+| `UserContextResolverTest` | header 解析填充全字段；roles/permissions 逗号拆分+trim+过滤空串；缺失返回空默认值；非法 userId 为 null；null 头值兜底 |
+| `UserContextServletFilterTest` | 请求期间 `ThreadLocal` 有值、`finally` 后清空；`chain` 抛异常仍清理（防串号）；非 HTTP 请求直接放行 |
+| `UserContextWebFilterTest` | exchange 属性 + Reactor Context 传播（经 `current()` 取回）；缺失 header 返回空上下文；不改写原请求 header |
 
 ## 设计章节 -> 集成测试类映射
 
