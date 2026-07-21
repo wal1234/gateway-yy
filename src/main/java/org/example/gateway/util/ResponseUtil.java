@@ -3,6 +3,7 @@ package org.example.gateway.util;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.extern.slf4j.Slf4j;
 import org.example.gateway.constant.GatewayConstants;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpStatus;
@@ -29,6 +30,7 @@ import java.time.OffsetDateTime;
  * }
  * </pre>
  */
+@Slf4j
 public final class ResponseUtil {
 
     private static final ObjectMapper MAPPER = new ObjectMapper()
@@ -79,6 +81,8 @@ public final class ResponseUtil {
         try {
             return MAPPER.writeValueAsString(body).getBytes(StandardCharsets.UTF_8);
         } catch (JsonProcessingException e) {
+            // 序列化失败不应静默：记录告警并返回兜底 500 体，避免向客户端暴露内部异常细节
+            log.warn("响应序列化失败，返回兜底 500 | type={} | {}", body.getClass().getName(), e.getMessage(), e);
             return ("{\"code\":500,\"message\":\"序列化失败: " + e.getMessage() + "\"}")
                     .getBytes(StandardCharsets.UTF_8);
         }

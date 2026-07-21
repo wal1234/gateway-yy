@@ -9,6 +9,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
+import lombok.extern.slf4j.Slf4j;
+
 /**
  * 负载均衡策略配置。见设计文档 第3.3节。
  *
@@ -24,6 +26,7 @@ import org.springframework.core.env.Environment;
  *   <li>或实现自定义 {@code ReactorServiceInstanceLoadBalancer}。</li>
  * </ol>
  */
+@Slf4j
 @Configuration
 public class LoadBalancerConfig {
 
@@ -31,6 +34,8 @@ public class LoadBalancerConfig {
     ReactorLoadBalancer<ServiceInstance> reactorServiceInstanceLoadBalancer(
             Environment environment, LoadBalancerClientFactory factory) {
         String serviceId = environment.getProperty(LoadBalancerClientFactory.PROPERTY_NAME);
+        // 每个服务 Bean 创建一次，确认生效策略便于排查负载均衡行为
+        log.info("负载均衡策略=RoundRobin | serviceId={}", serviceId);
         return new RoundRobinLoadBalancer(
                 factory.getLazyProvider(serviceId, ServiceInstanceListSupplier.class),
                 serviceId);

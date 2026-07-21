@@ -24,6 +24,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>采用「Redis 为准 + 本地缓存」策略：定时（默认 30s）从 Redis 拉取黑名单，
  * 请求阶段仅查询本地内存，避免每次请求都访问 Redis。命黑名单 -> 403。
+ *
+ * <p>容错取舍（fail-open）：Redis 不可用时 {@link #refreshBlackList()} 捕获异常并沿用旧缓存，
+ * 即黑名单命中精度下降但不阻断正常流量；若从未成功加载过，则缓存为空、全部放行。
  */
 @Slf4j
 @Component
@@ -37,6 +40,7 @@ public class IpBlackListFilter implements GlobalFilter, Ordered {
 
     /**
      * 定时刷新本地黑名单缓存。阻塞 IO 在调度线程执行，不占用 EventLoop。
+     * 失败时沿用旧缓存（fail-open），仅记录告警。
      */
     @Scheduled(fixedRateString = "${gateway.ip-blacklist.refresh-interval:30000}")
     public void refreshBlackList() {
@@ -46,9 +50,10 @@ public class IpBlackListFilter implements GlobalFilter, Ordered {
             if (!CollectionUtils.isEmpty(ips)) {
                 blackListCache.addAll(ips);
             }
-            log.debug("IP 黑名单已刷新，当前数量: {}", blackListCache.size());
+            log.debug("IP 黑名单已刷新 | 当前数量: {}", blackListCache.size());
         } catch (Exception e) {
-            log.warn("IP 黑名单刷新失败，沿用旧缓存: {}", e.getMessage());
+            // 末位 Throwable 触发堆栈输出，便于定位 Redis 连接/权限等问题
+            log.warn("IP 黑名单刷新失败，沿用旧缓存", e);
         }
     }
 

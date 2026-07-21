@@ -6,6 +6,7 @@ import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -28,6 +29,7 @@ import java.util.UUID;
  * {@code jwt.secret} 支持 base64 编码字符串或原始字符串。
  */
 @Component
+@Slf4j
 public class JwtUtil {
 
     @Value("${jwt.secret}")
@@ -52,6 +54,9 @@ public class JwtUtil {
                     "jwt.secret 长度不足，HS512 要求 >= 64 字节 (512 bit)，当前: " + keyBytes.length);
         }
         this.key = Keys.hmacShaKeyFor(keyBytes);
+        // 启动期确认密钥已就绪与令牌过期策略，便于排查密钥配置/有效期异常
+        log.info("JWT 密钥已加载 | bits={} | issuer={} | accessToken={}ms | refreshToken={}ms",
+                keyBytes.length * 8, issuer, accessTokenExpiration, refreshTokenExpiration);
     }
 
     /**

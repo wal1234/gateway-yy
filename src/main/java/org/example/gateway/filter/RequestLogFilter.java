@@ -5,6 +5,8 @@ import org.example.gateway.constant.GatewayConstants;
 import org.example.gateway.util.ClientIpResolver;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
+import org.springframework.cloud.gateway.route.Route;
+import org.springframework.cloud.gateway.support.ServerWebExchangeUtils;
 import org.springframework.core.Ordered;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Component;
@@ -20,7 +22,7 @@ import java.util.UUID;
  * <ul>
  *   <li>生成 traceId 并注入 exchange 属性与下游 Header (X-Trace-Id)；</li>
  *   <li>记录请求开始时间，在响应阶段计算耗时；</li>
- *   <li>记录方法、路径、IP、状态码、耗时。</li>
+ *   <li>记录方法、路径、IP、状态码、耗时、命中路由。</li>
  * </ul>
  */
 @Slf4j
@@ -53,15 +55,22 @@ public class RequestLogFilter implements GlobalFilter, Ordered {
                 .doOnError(err -> logResponse(exchange, traceId, startTime, err));
     }
 
+    /**
+     * 记录响应日志。异常路径下传入 err（作为最后一个参数，由 SLF4J 自动输出堆栈），
+     * 此时响应状态码可能尚未写入，status 可能为 null。
+     */
     private void logResponse(ServerWebExchange exchange, String traceId,
                              long startTime, Throwable err) {
         long duration = System.currentTimeMillis() - startTime;
         Object status = exchange.getResponse().getStatusCode();
+        Route route = exchange.getAttribute(ServerWebExchangeUtils.GATEWAY_ROUTE_ATTR);
+        String routeId = route != null ? route.getId() : null;
         if (err != null) {
-            log.error("[{}] <- ERROR | {}ms | status={} | {}",
-                    traceId, duration, status, err.getMessage());
+            // 末位 Throwable 参数触发堆栈输出，便于定位根因
+            log.error("[{}] <- ERROR | {}ms | status={} | route={} | {}",
+                    traceId, duration, status, routeId, err.getMessage(), err);
         } else {
-            log.info("[{}] <- {} | {}ms", traceId, status, duration);
+            log.info("[{}] <- {} | {}ms | route={}", traceId, status, duration, routeId);
         }
     }
 

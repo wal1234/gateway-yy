@@ -10,11 +10,14 @@ import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.util.StringUtils;
 import reactor.core.publisher.Mono;
 
+import lombok.extern.slf4j.Slf4j;
+
 /**
  * 限流 Key 解析器。见设计文档 第4.3、4.5节（五维度限流）。
  *
  * <p>路由配置通过 {@code key-resolver: "#{@userKeyResolver}"} 等引用。
  */
+@Slf4j
 @Configuration
 public class RateLimiterConfig {
 
@@ -37,6 +40,7 @@ public class RateLimiterConfig {
     @Bean
     @Primary
     public KeyResolver userKeyResolver() {
+        log.info("限流 KeyResolver 已注册 | 默认=userKeyResolver(@Primary)");
         return exchange -> {
             ServerHttpRequest request = exchange.getRequest();
             String userId = request.getHeaders().getFirst(GatewayConstants.HEADER_USER_ID);
